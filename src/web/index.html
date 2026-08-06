@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Store Support Agent</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark"></span>
+          <span class="brand-name">Store Support</span>
+        </div>
+
+        <div class="topbar-actions">
+          <span class="account" id="account" hidden></span>
+          <button
+            class="ghost-btn"
+            id="thinking-toggle"
+            type="button"
+            aria-pressed="false"
+            title="Show the agent's reasoning and tool calls"
+          >
+            Show thinking
+          </button>
+          <span class="status-pill" id="status-pill" data-state="checking">Checking</span>
+          <button class="ghost-btn" id="clear-chat-btn" type="button" hidden title="Clear conversation memory">
+            Clear chat
+          </button>
+          <button class="ghost-btn" id="logout-btn" type="button" hidden>Log out</button>
+        </div>
+      </header>
+
+      <main class="main">
+        <section class="login-view" id="login-view" hidden>
+          <form class="login-card" id="login-form" novalidate>
+            <h1 class="login-title">Sign in to support chat</h1>
+            <p class="login-subtitle">
+              Enter the email on your store account. No password required.
+            </p>
+
+            <label class="field-label" for="email">Email</label>
+            <input
+              class="text-input"
+              id="email"
+              type="email"
+              name="email"
+              placeholder="m.chen@email.com"
+              autocomplete="email"
+              required
+            />
+
+            <button class="primary-btn" id="login-btn" type="submit">Continue</button>
+            <p class="form-error" id="login-error" role="alert" hidden></p>
+          </form>
+        </section>
+
+        <section class="chat-view" id="chat-view" hidden>
+          <div
+            class="messages"
+            id="messages"
+            role="log"
+            aria-live="polite"
+            aria-label="Conversation"
+          >
+            <div class="empty-state" id="empty-state">
+              <h2 class="empty-title">How can I help?</h2>
+              <p class="empty-text">
+                Ask about your orders, refunds, shipping or store policies. Turn on
+                <strong>Show thinking</strong> to inspect the agent's reasoning and tool calls.
+              </p>
+              <div class="suggestions">
+                <button class="suggestion" type="button">I want to refund my package</button>
+                <button class="suggestion" type="button">What was my last order?</button>
+                <button class="suggestion" type="button">How long does shipping take?</button>
+              </div>
+            </div>
+          </div>
+
+          <form class="composer" id="composer">
+            <textarea
+              class="composer-input"
+              id="prompt"
+              rows="1"
+              placeholder="Ask about orders, returns, shipping..."
+              autocomplete="off"
+              aria-label="Your message"
+            ></textarea>
+            <button class="primary-btn send-btn" id="send-btn" type="submit" disabled>Send</button>
+          </form>
+        </section>
+      </main>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>

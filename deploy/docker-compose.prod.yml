@@ -1,0 +1,33 @@
+# Production overlay: adds a Caddy reverse proxy in front of the API.
+#
+# Caddy is the only container publishing ports to the public interface. It
+# obtains and renews Let's Encrypt certificates automatically and proxies
+# WebSocket upgrades for /ws/chat without extra configuration.
+#
+# Usage from the project root:
+#   docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml up -d
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      # Your domain, e.g. store-agent.duckdns.org. Set to ":80" to serve plain
+      # HTTP on the instance IP before DNS is pointed at the box.
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in .env}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Issued certificates live here. Without this volume every restart
+      # re-requests certificates and will eventually hit Let's Encrypt limits.
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+
+volumes:
+  caddy_data:
+  caddy_config:

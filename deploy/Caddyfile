@@ -1,0 +1,17 @@
+{
+	email {$ACME_EMAIL}
+}
+
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	# Caddy proxies WebSocket upgrades transparently, so /ws/chat needs no
+	# special handling, and there is no default read timeout to cut off a long
+	# Claude turn mid-answer.
+	reverse_proxy api:8080
+
+	log {
+		output stdout
+		format console
+	}
+}

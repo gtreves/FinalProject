@@ -1,0 +1,90 @@
+services:
+  chroma:
+    # Must match the chromadb client version in requirements.txt. Chroma only
+    # guarantees API compatibility between a client and server on the same
+    # version, and 1.x dropped the v1 REST API the older images spoke.
+    image: chromadb/chroma:1.5.9
+    restart: unless-stopped
+    volumes:
+      # 1.x persists to /data (0.x used /chroma/chroma).
+      - chroma_data:/data
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  init-db:
+    build: .
+    command: >
+      sh -c "if [ ! -f database/store.db ]; then python database/init_db.py; else echo 'store.db already exists, skipping init'; fi"
+    volumes:
+      - store_data:/app/database
+    restart: "no"
+
+  index:
+    build: .
+    command: sh -c "python deploy/wait_for_chroma.py && python scripts/build_index.py"
+    depends_on:
+      chroma:
+        condition: service_started
+    environment:
+      CHROMA_HOST: chroma
+      CHROMA_PORT: "8000"
+      # src/config.py raises at import time without this, and build_index.py
+      # imports it transitively via src.Rag.
+      JWT_SECRET: ${JWT_SECRET}
+    restart: "no"
+
+  mcp:
+    build: .
+    command: python scripts/run_mcp_server.py
+    restart: unless-stopped
+    depends_on:
+      init-db:
+        condition: service_completed_successfully
+      chroma:
+        condition: service_started
+      index:
+        condition: service_completed_successfully
+    environment:
+      CHROMA_HOST: chroma
+      CHROMA_PORT: "8000"
+      MCP_SERVER_HOST: 0.0.0.0
+      MCP_SERVER_PORT: "8091"
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_ISSUER: ${JWT_ISSUER:-finalproject-auth}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-mcp-support-server}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+    volumes:
+      - store_data:/app/database
+    ports:
+      - "127.0.0.1:8091:8091"
+
+  api:
+    build: .
+    command: python scripts/run_api.py
+    restart: unless-stopped
+    depends_on:
+      init-db:
+        condition: service_completed_successfully
+      mcp:
+        condition: service_started
+    environment:
+      CHROMA_HOST: chroma
+      CHROMA_PORT: "8000"
+      MCP_SERVER_URL: http://mcp:8091
+      API_HOST: 0.0.0.0
+      API_PORT: "8080"
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_ISSUER: ${JWT_ISSUER:-finalproject-auth}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-mcp-support-server}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-haiku-4-5}
+      CONVERSATION_MEMORY_BACKEND: ${CONVERSATION_MEMORY_BACKEND:-sqlite}
+      CONVERSATION_MAX_MESSAGES: ${CONVERSATION_MAX_MESSAGES:-20}
+    volumes:
+      - store_data:/app/database
+    ports:
+      - "127.0.0.1:8080:8080"
+
+volumes:
+  chroma_data:
+  store_data:
