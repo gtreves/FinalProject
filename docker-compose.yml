@@ -1,3 +1,10 @@
+# All four Python services run the same image with different commands. Naming it
+# explicitly makes Compose build and export it once instead of producing four
+# separately-tagged copies, which is both slower and far heavier on disk.
+x-app: &app
+  build: .
+  image: store-agent:latest
+
 services:
   chroma:
     # Must match the chromadb client version in requirements.txt. Chroma only
@@ -12,7 +19,7 @@ services:
       - "127.0.0.1:8000:8000"
 
   init-db:
-    build: .
+    <<: *app
     command: >
       sh -c "if [ ! -f database/store.db ]; then python database/init_db.py; else echo 'store.db already exists, skipping init'; fi"
     volumes:
@@ -20,7 +27,7 @@ services:
     restart: "no"
 
   index:
-    build: .
+    <<: *app
     command: sh -c "python deploy/wait_for_chroma.py && python scripts/build_index.py"
     depends_on:
       chroma:
@@ -34,7 +41,7 @@ services:
     restart: "no"
 
   mcp:
-    build: .
+    <<: *app
     command: python scripts/run_mcp_server.py
     restart: unless-stopped
     depends_on:
@@ -59,7 +66,7 @@ services:
       - "127.0.0.1:8091:8091"
 
   api:
-    build: .
+    <<: *app
     command: python scripts/run_api.py
     restart: unless-stopped
     depends_on:
