@@ -30,6 +30,7 @@ from src.agent.events import (
     TurnStarted,
 )
 from src.agent.guardrails import REDACTED, REFUSAL, check_answer, check_question
+from src.agent.llm_retry import call_llm_with_retry
 from src.agent.prompts import SYSTEM_PROMPT
 from src.api.mcp_client import McpToolClient
 from src.config import ANTHROPIC_MODEL
@@ -81,7 +82,8 @@ def get_anthropic_client() -> anthropic.AsyncAnthropic:
         api_key = os.getenv("ANTHROPIC_API_KEY")
         if not api_key:
             raise AgentError("ANTHROPIC_API_KEY environment variable is not set.")
-        _client = anthropic.AsyncAnthropic(api_key=api_key)
+        # Own retries in `call_llm_with_retry` so they are explicit and testable.
+        _client = anthropic.AsyncAnthropic(api_key=api_key, max_retries=0)
     return _client
 
 
@@ -89,14 +91,24 @@ def _elapsed_ms(since: float) -> int:
     return int((time.perf_counter() - since) * 1000)
 
 
-async def _read_stream_text(stream: Any) -> tuple[str, Any]:
-    """Collect model text from a stream without emitting events."""
+async def _read_stream(stream: Any) -> tuple[list[str], Any]:
+    """Collect streamed text chunks and the final Message from one LLM call."""
     parts: list[str] = []
     async for chunk in stream.text_stream:
         if chunk:
             parts.append(chunk)
     response = await stream.get_final_message()
-    return "".join(parts), response
+    return parts, response
+
+
+async def _stream_llm(client: Any, **kwargs: Any) -> tuple[list[str], Any]:
+    """One Anthropic streaming call, retried on transient failures."""
+
+    async def _once() -> tuple[list[str], Any]:
+        async with client.messages.stream(**kwargs) as stream:
+            return await _read_stream(stream)
+
+    return await call_llm_with_retry(_once)
 
 
 async def _complete_turn(
@@ -204,18 +216,14 @@ async def run_agent(
             for turn in range(1, MAX_AGENT_TURNS + 1):
                 yield TurnStarted(turn=turn)
 
-                async with client.messages.stream(
+                streamed_parts, response = await _stream_llm(
+                    client,
                     model=ANTHROPIC_MODEL,
                     max_tokens=MAX_TOKENS,
                     system=SYSTEM_PROMPT,
                     tools=tools,
                     messages=messages,
-                ) as stream:
-                    streamed_parts: list[str] = []
-                    async for chunk in stream.text_stream:
-                        if chunk:
-                            streamed_parts.append(chunk)
-                    response = await stream.get_final_message()
+                )
 
                 if response.stop_reason != "tool_use":
                     text_blocks = [
@@ -300,13 +308,13 @@ async def run_agent(
                 customer_id,
             )
             yield TurnStarted(turn=final_turn)
-            async with client.messages.stream(
+            _, response = await _stream_llm(
+                client,
                 model=ANTHROPIC_MODEL,
                 max_tokens=MAX_TOKENS,
                 system=SYSTEM_PROMPT,
                 messages=messages,
-            ) as stream:
-                _, response = await _read_stream_text(stream)
+            )
 
             text_blocks = [
                 block.text for block in response.content if block.type == "text"

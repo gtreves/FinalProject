@@ -24,6 +24,12 @@ EMBEDDING_MODEL = "all-MiniLM-L6-v2"
 DEFAULT_TOP_K = int(os.getenv("DEFAULT_TOP_K", "3"))
 
 ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-haiku-4-5")
+# Retries after a failed Anthropic call (4 attempts total when this is 3).
+# Transient errors (timeouts, 429, 5xx) are retried; most 4xx are not.
+LLM_MAX_RETRIES = int(os.getenv("LLM_MAX_RETRIES", "3"))
+LLM_RETRY_BASE_DELAY_SECONDS = float(
+    os.getenv("LLM_RETRY_BASE_DELAY_SECONDS", "0.5")
+)
 API_HOST = os.getenv("API_HOST", "127.0.0.1")
 API_PORT = int(os.getenv("API_PORT", "8080"))
 

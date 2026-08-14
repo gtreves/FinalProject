@@ -118,6 +118,7 @@ Key settings in `.env` (see `.env.example` for the full list):
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `ANTHROPIC_MODEL` | `claude-haiku-4-5` | Claude model for the agent loop |
+| `LLM_MAX_RETRIES` | `3` | Retries after a failed Anthropic LLM call |
 | `CONVERSATION_MEMORY_BACKEND` | `sqlite` | `sqlite` (persistent) or `memory` (ephemeral) |
 | `CONVERSATION_MAX_MESSAGES` | `20` | Max user+assistant messages kept per customer |
 | `API_PORT` | `8080` | FastAPI port |

@@ -26,6 +26,8 @@ os.environ["CONVERSATION_MEMORY_BACKEND"] = "memory"
 # Keep login tests fast; rate-limit and padding behaviour are covered explicitly.
 os.environ.setdefault("LOGIN_MIN_DURATION_MS", "0")
 os.environ.setdefault("LOGIN_RATE_LIMIT_REQUESTS", "1000")
+# Instant retries so LLM backoff never slows the suite.
+os.environ.setdefault("LLM_RETRY_BASE_DELAY_SECONDS", "0")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
